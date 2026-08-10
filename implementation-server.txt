@@ -1,0 +1,1017 @@
+start implementation of server side based on attached document
+here github public repository 
+https://github.com/slash851/igc-analyser-server
+ you can push files there
+
+Yes, I can help implement it, but I can't push commits directly to a public GitHub repository just because it's public. Public access lets me read the repository, not write to it.
+
+To commit code, I need GitHub write authorization through the GitHub connector. Once authorized, I can:
+
+inspect the repository,
+create branches,
+commit complete implementations,
+open pull requests,
+iterate feature by feature.
+
+I reviewed your architecture document. It specifies a Node.js + Express + TypeScript backend with PostgreSQL, Prisma, BullMQ/Redis, JWT authentication, Docker, asynchronous flight processing, and a deterministic analytics engine before any AI integration. It also recommends starting with Sprint 1 infrastructure before implementing analytics. 
+Server-Side Architecture Plan (Node.js + Express).txt 
+Server-Side Architecture Plan (Node.js + Express).txt
+
+I'd implement Sprint 1 in this order:
+
+Monorepo foundation (pnpm + Turbo)
+Docker Compose (PostgreSQL + Redis + API + Worker)
+Prisma schema and migrations
+Express bootstrap
+Configuration and logging
+JWT authentication
+Flight upload endpoint
+BullMQ worker
+Initial IGC parser
+Asynchronous processing pipeline
+
+That will produce the first runnable version where you can:
+
+register/login,
+upload an IGC,
+have it processed in the background,
+store parsed metadata in PostgreSQL,
+expose it through REST APIs. 
+Server-Side Architecture Plan (Node.js + Express).txt
+
+At the moment, I don't have permission to write to slash851/igc-analyser-server. Once your GitHub account is connected and the repository is authorized for the ChatGPT GitHub connector, I can work directly in the repository with proper commits and pull requests instead of pasting code into chat.
+
+ do the implementation here ill copy the files
+
+Absolutely. We can build it here one module at a time. Since this is a large backend (60+ files), I'll generate complete production-ready files in logical batches that you can copy directly into your repository.
+
+We'll start with Sprint 1 - Batch 1 (Project Foundation).
+
+Folder structure
+igc-analyser-server/
+├── src/
+│   ├── config/
+│   ├── controllers/
+│   ├── middleware/
+│   ├── routes/
+│   ├── services/
+│   ├── utils/
+│   ├── app.ts
+│   └── server.ts
+├── prisma/
+├── uploads/
+├── docker/
+├── package.json
+├── tsconfig.json
+├── .env.example
+├── docker-compose.yml
+└── Dockerfile
+package.json
+{
+  "name": "igc-analyser-server",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@prisma/client": "^6.0.0",
+    "bcrypt": "^5.1.1",
+    "bullmq": "^5.10.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "ioredis": "^5.4.1",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.12.0",
+    "prisma": "^6.0.0",
+    "uuid": "^10.0.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^5.0.2",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.6",
+    "@types/multer": "^1.4.12",
+    "@types/node": "^22.7.4",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.2"
+  }
+}
+tsconfig.json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "src"
+  ]
+}
+.env.example
+PORT=3000
+
+DATABASE_URL=postgresql://postgres:postgres@postgres:5432/igc
+
+JWT_SECRET=supersecret
+
+REDIS_HOST=redis
+
+REDIS_PORT=6379
+
+UPLOAD_DIR=uploads
+Dockerfile
+FROM node:22
+
+WORKDIR /app
+
+COPY package*.json ./
+
+RUN npm install
+
+COPY . .
+
+RUN npm run build
+
+CMD ["npm","run","start"]
+docker-compose.yml
+version: "3.9"
+
+services:
+
+  postgres:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: igc
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7
+    restart: always
+    ports:
+      - "6379:6379"
+
+  api:
+    build: .
+    depends_on:
+      - postgres
+      - redis
+    env_file:
+      - .env.example
+    ports:
+      - "3000:3000"
+src/app.ts
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+
+const app = express();
+
+app.use(cors());
+
+app.use(helmet());
+
+app.use(express.json());
+
+app.get("/health", (_, res) => {
+
+    res.json({
+        status: "ok",
+        service: "igc-analyser-api"
+    });
+
+});
+
+export default app;
+src/server.ts
+import dotenv from "dotenv";
+
+dotenv.config();
+
+import app from "./app";
+
+const port = Number(process.env.PORT) || 3000;
+
+app.listen(port, () => {
+
+    console.log(`Server started on ${port}`);
+
+});
+Next batch
+
+The next batch will implement the database foundation from your architecture:
+
+Prisma schema (User, Wing, Flight, Analysis, DeepAnalysis) based on the design in your document. 
+Server-Side Architecture Plan (Node.js + Express).txt
+Prisma client
+Repository layer
+Authentication (JWT + bcrypt)
+Register/Login endpoints
+
+After that, we'll move on to file upload, BullMQ, and the asynchronous IGC processing pipeline described in the architecture. 
+Server-Side Architecture Plan (Node.js + Express).txt
+
+SQL Error [42501]: ERROR: permission denied to create database
+ERROR: permission denied to create database
+ERROR: permission denied to create database
+
+This error isn't coming from Prisma itself—it's coming from PostgreSQL.
+
+ERROR: permission denied to create database
+
+means the PostgreSQL user you're connected as does not have the CREATEDB privilege.
+
+A few questions to narrow it down:
+
+Are you using Docker PostgreSQL (from docker-compose.yml)?
+Or an existing PostgreSQL server (local installation, pgAdmin, Supabase, etc.)?
+If you're using Docker
+
+The database should already exist because of:
+
+environment:
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: postgres
+  POSTGRES_DB: igc
+
+Your .env should be:
+
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/igc?schema=public"
+
+Then run:
+
+npx prisma generate
+npx prisma migrate dev --name init
+If you're using an existing PostgreSQL server
+
+Create the database manually first.
+
+CREATE DATABASE igc;
+
+If that fails with the same error, your user lacks permission.
+
+Connect as a PostgreSQL superuser (often postgres) and either:
+
+ALTER USER your_username CREATEDB;
+
+or have an administrator create the database for you:
+
+CREATE DATABASE igc OWNER your_username;
+If you don't have permission to create databases
+
+You can tell Prisma to use an existing database instead.
+
+For example, if your database is already named postgres:
+
+DATABASE_URL="postgresql://username:password@localhost:5432/postgres?schema=public"
+
+Then use:
+
+npx prisma db push
+
+instead of
+
+npx prisma migrate dev
+
+db push only creates tables—it does not create a new database.
+
+Please tell me:
+Are you on Windows, Linux, or macOS?
+Are you using:
+Docker
+Local PostgreSQL
+pgAdmin
+Supabase
+Another service?
+Paste your current DATABASE_URL (you can redact the password).
+
+With that information, I can give you the exact commands to get past this error.
+
+ok prisma works now 
+Next batch (Authentication)
+ok go to next step
+
+Excellent. Now we build what I consider the heart of the backend: the Worker.
+
+At this point the architecture becomes truly asynchronous:
+
+Upload
+    │
+    ▼
+Flight Queue
+    │
+    ▼
+Worker
+    │
+    ▼
+IGC Parser
+    │
+    ▼
+Wing Detection
+    │
+    ▼
+Store Track
+    │
+    ▼
+Basic Flight Statistics
+    │
+    ▼
+status = COMPLETED
+
+This is exactly what your architecture document recommends—the API only orchestrates work while the worker performs parsing and analytics. 
+Server-Side Architecture Plan (Node.js + Express).txt 
+Server-Side Architecture Plan (Node.js + Express).txt
+
+Step 1
+Create
+src/workers/
+    flight.worker.ts
+src/workers/flight.worker.ts
+import { Worker } from "bullmq";
+
+import { redis } from "../config/redis";
+
+import { prisma } from "../config/prisma";
+
+import { IGCParser } from "../igc";
+
+import { FlightStatus } from "@prisma/client";
+
+const parser = new IGCParser();
+
+new Worker(
+
+    "flight-processing",
+
+    async job => {
+
+        const { flightId, path } = job.data;
+
+        console.log("Processing", flightId);
+
+        await prisma.flight.update({
+
+            where: {
+
+                id: flightId
+
+            },
+
+            data: {
+
+                status: FlightStatus.PARSING
+
+            }
+
+        });
+
+        try {
+
+            const parsed = await parser.parse(path);
+
+            //----------------------------------
+            // Wing detection
+            //----------------------------------
+
+            let wing = null;
+
+            if (parsed.header.gliderType) {
+
+                const parts = parsed.header.gliderType.split(" ");
+
+                const manufacturer = parts.shift() ?? "Unknown";
+
+                const model = parts.join(" ");
+
+                wing = await prisma.wing.upsert({
+
+                    where: {
+
+                        userId_manufacturer_model_size: {
+
+                            userId: (
+                                await prisma.flight.findUniqueOrThrow({
+                                    where: { id: flightId },
+                                    select: { userId: true }
+                                })
+                            ).userId,
+
+                            manufacturer,
+
+                            model,
+
+                            size: null
+
+                        }
+
+                    },
+
+                    create: {
+
+                        userId: (
+                            await prisma.flight.findUniqueOrThrow({
+                                where: { id: flightId },
+                                select: { userId: true }
+                            })
+                        ).userId,
+
+                        manufacturer,
+
+                        model,
+
+                        size: null
+
+                    },
+
+                    update: {
+
+                        flightCount: {
+
+                            increment: 1
+
+                        }
+
+                    }
+
+                });
+
+            }
+
+            //----------------------------------
+
+            await prisma.flightTrack.create({
+
+                data: {
+
+                    flightId,
+
+                    trackJson: parsed.fixes as any
+
+                }
+
+            });
+
+            //----------------------------------
+
+            const maxAltitude = Math.max(
+
+                ...parsed.fixes.map(f => f.gpsAltitude)
+
+            );
+
+            const minAltitude = Math.min(
+
+                ...parsed.fixes.map(f => f.gpsAltitude)
+
+            );
+
+            //----------------------------------
+
+            const launch = parsed.fixes[0];
+
+            const landing = parsed.fixes.at(-1)!;
+
+            //----------------------------------
+
+            await prisma.flight.update({
+
+                where: {
+
+                    id: flightId
+
+                },
+
+                data: {
+
+                    wingId: wing?.id,
+
+                    launchTime: launch.time,
+
+                    landingTime: landing.time,
+
+                    maxAltitude,
+
+                    minAltitude,
+
+                    durationSec:
+
+                        Math.floor(
+
+                            (
+
+                                landing.time.getTime()
+
+                                -
+
+                                launch.time.getTime()
+
+                            ) / 1000
+
+                        ),
+
+                    status: FlightStatus.COMPLETED
+
+                }
+
+            });
+
+            console.log("Finished", flightId);
+
+        }
+
+        catch (err) {
+
+            console.error(err);
+
+            await prisma.flight.update({
+
+                where: {
+
+                    id: flightId
+
+                },
+
+                data: {
+
+                    status: FlightStatus.FAILED
+
+                }
+
+            });
+
+            throw err;
+
+        }
+
+    },
+
+    {
+
+        connection: redis
+
+    }
+
+);
+Step 2
+
+Create
+
+src/worker.ts
+import "./workers/flight.worker";
+
+console.log("Worker started");
+package.json
+
+Add another script
+
+"worker":"tsx watch src/worker.ts"
+docker-compose.yml
+
+Add another service
+
+worker:
+
+  build: .
+
+  command: npm run worker
+
+  depends_on:
+    - postgres
+    - redis
+
+  env_file:
+    - .env.example
+Upload Flow
+
+Now everything works like this:
+
+POST /flights/upload
+
+↓
+
+Flight created
+
+↓
+
+Queue
+
+↓
+
+Worker
+
+↓
+
+IGC parsed
+
+↓
+
+Track saved
+
+↓
+
+Wing created
+
+↓
+
+Statistics computed
+
+↓
+
+Flight completed
+
+No HTTP request waits for parsing.
+
+Next Step (Major Refactor)
+
+Before implementing thermal detection, I recommend a significant refactor. Right now, flight.worker.ts is doing too much: parsing, wing detection, statistics, and persistence are all mixed together.
+
+We'll split it into a proper service-oriented architecture:
+
+src/
+├── analytics/
+│   ├── distance.ts
+│   ├── duration.ts
+│   ├── altitude.ts
+│   ├── speed.ts
+│   ├── climb.ts
+│   └── statistics.ts
+│
+├── services/
+│   ├── FlightProcessingService.ts
+│   ├── WingService.ts
+│   ├── FlightStatisticsService.ts
+│   └── TrackService.ts
+│
+├── workers/
+│   └── flight.worker.ts   // only orchestration
+
+The worker will shrink to about 30 lines and simply orchestrate services. This refactor will make it much easier to add the deterministic analytics engine (thermal detection, glide segmentation, wind reconstruction, XC scoring) while keeping the codebase maintainable. It also aligns much more closely with the architecture's goal of separating deterministic analytics from orchestration and AI. 
+Server-Side Architecture Plan (Node.js + Express).txt
+
+skip refactoring go to the next step
+
+Perfect. Now we get to the core differentiator of this project: deterministic flight analytics.
+
+This is what will make your backend better than simply parsing an IGC file. Following your architecture, the backend computes structured analytics first, and only later feeds those results to AI. 
+Server-Side Architecture Plan (Node.js + Express).txt
+
+We'll start with the Basic Analytics Engine, which computes:
+
+Flight duration
+Flight distance
+Maximum/minimum altitude
+Average speed
+Vertical speed (climb/sink)
+Basic statistics
+
+Later we'll add:
+
+Thermal detection
+Glide segmentation
+Wind reconstruction
+XC scoring
+Create
+src/analytics/
+    distance.ts
+    altitude.ts
+    speed.ts
+    statistics.ts
+    haversine.ts
+src/analytics/haversine.ts
+const EARTH_RADIUS = 6371000; // meters
+
+function toRadians(degrees: number): number {
+    return (degrees * Math.PI) / 180;
+}
+
+export function haversineDistance(
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number
+): number {
+
+    const dLat = toRadians(lat2 - lat1);
+    const dLon = toRadians(lon2 - lon1);
+
+    const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRadians(lat1)) *
+        Math.cos(toRadians(lat2)) *
+        Math.sin(dLon / 2) ** 2;
+
+    return 2 * EARTH_RADIUS * Math.atan2(
+        Math.sqrt(a),
+        Math.sqrt(1 - a)
+    );
+}
+src/analytics/distance.ts
+import { GPSFix } from "../igc";
+import { haversineDistance } from "./haversine";
+
+export function calculateDistance(fixes: GPSFix[]): number {
+
+    let distance = 0;
+
+    for (let i = 1; i < fixes.length; i++) {
+
+        distance += haversineDistance(
+
+            fixes[i - 1].latitude,
+            fixes[i - 1].longitude,
+
+            fixes[i].latitude,
+            fixes[i].longitude
+
+        );
+
+    }
+
+    return distance / 1000;
+}
+src/analytics/altitude.ts
+import { GPSFix } from "../igc";
+
+export function maxAltitude(fixes: GPSFix[]): number {
+
+    return Math.max(...fixes.map(f => f.gpsAltitude));
+
+}
+
+export function minAltitude(fixes: GPSFix[]): number {
+
+    return Math.min(...fixes.map(f => f.gpsAltitude));
+
+}
+src/analytics/speed.ts
+import { GPSFix } from "../igc";
+
+export function averageGroundSpeed(
+    distanceKm: number,
+    fixes: GPSFix[]
+): number {
+
+    if (fixes.length < 2) return 0;
+
+    const seconds =
+        (fixes.at(-1)!.time.getTime() -
+            fixes[0].time.getTime()) / 1000;
+
+    if (seconds <= 0) return 0;
+
+    return distanceKm / (seconds / 3600);
+}
+src/analytics/statistics.ts
+import { GPSFix } from "../igc";
+
+export interface FlightStatistics {
+
+    averageClimb: number;
+
+    averageSink: number;
+
+    maxClimb: number;
+
+    maxSink: number;
+
+}
+
+export function calculateStatistics(
+    fixes: GPSFix[]
+): FlightStatistics {
+
+    const climbs: number[] = [];
+    const sinks: number[] = [];
+
+    for (let i = 1; i < fixes.length; i++) {
+
+        const dt =
+            (fixes[i].time.getTime() -
+                fixes[i - 1].time.getTime()) / 1000;
+
+        if (dt <= 0) continue;
+
+        const vertical =
+            (fixes[i].gpsAltitude -
+                fixes[i - 1].gpsAltitude) / dt;
+
+        if (vertical > 0)
+            climbs.push(vertical);
+        else
+            sinks.push(vertical);
+
+    }
+
+    return {
+
+        averageClimb:
+            climbs.length
+                ? climbs.reduce((a, b) => a + b, 0) /
+                  climbs.length
+                : 0,
+
+        averageSink:
+            sinks.length
+                ? sinks.reduce((a, b) => a + b, 0) /
+                  sinks.length
+                : 0,
+
+        maxClimb:
+            climbs.length
+                ? Math.max(...climbs)
+                : 0,
+
+        maxSink:
+            sinks.length
+                ? Math.min(...sinks)
+                : 0
+
+    };
+
+}
+Update the worker
+
+After parsing:
+
+import { calculateDistance } from "../analytics/distance";
+import { maxAltitude, minAltitude } from "../analytics/altitude";
+import { averageGroundSpeed } from "../analytics/speed";
+import { calculateStatistics } from "../analytics/statistics";
+
+Replace the existing statistics calculation with:
+
+const distanceKm = calculateDistance(parsed.fixes);
+
+const maxAlt = maxAltitude(parsed.fixes);
+
+const minAlt = minAltitude(parsed.fixes);
+
+const avgSpeed = averageGroundSpeed(
+    distanceKm,
+    parsed.fixes
+);
+
+const stats = calculateStatistics(
+    parsed.fixes
+);
+
+Update the flight:
+
+await prisma.flight.update({
+
+    where: {
+        id: flightId
+    },
+
+    data: {
+
+        wingId: wing?.id,
+
+        launchTime: launch.time,
+
+        landingTime: landing.time,
+
+        durationSec:
+
+            Math.floor(
+
+                (landing.time.getTime() -
+                    launch.time.getTime()) / 1000
+
+            ),
+
+        distanceKm,
+
+        maxAltitude: maxAlt,
+
+        minAltitude: minAlt,
+
+        status: FlightStatus.COMPLETED
+
+    }
+
+});
+
+Store the analytics output for future AI processing:
+
+await prisma.analysis.create({
+
+    data: {
+
+        flightId,
+
+        kind: "basic",
+
+        version: 1,
+
+        payload: {
+
+            distanceKm,
+
+            averageSpeed: avgSpeed,
+
+            statistics: stats
+
+        }
+
+    }
+
+});
+What you have now
+
+Your worker now produces a deterministic analytics record containing:
+
+Total flight distance
+Flight duration
+Maximum and minimum altitude
+Average ground speed
+Average climb rate
+Average sink rate
+Maximum climb rate
+Maximum sink rate
+
+This matches the architecture's principle that the backend should compute structured metrics before any AI processing. 
+Server-Side Architecture Plan (Node.js + Express).txt
+
+Next step: Thermal Detection Engine
+
+The next module is the first advanced algorithm. Rather than using simple altitude changes, we'll implement a proper thermal detector based on the criteria described in your architecture:
+
+Detect sustained circling using accumulated heading changes (around 300° or more).
+Apply configurable radius and duration thresholds.
+Compute entry/exit times, average climb, maximum climb, altitude gain, average turn radius, drift direction, and drift speed for each detected thermal.
+
+That thermal data will become the foundation for wind reconstruction, glide segmentation, AI coaching, and pilot scoring.
+
+in point "Update the worker
+After parsing:..."
+
+shall i update src/workers/flight.worker.ts or src/worker.ts ?
+
+Update src/workers/flight.worker.ts.
+
+Here's the distinction:
+
+src/worker.ts → Entry point. It only starts the worker process.
+src/workers/flight.worker.ts → Contains the actual BullMQ job logic (parse IGC, update database, compute analytics, etc.).
+
+So all of these changes:
+
+import { calculateDistance } from "../analytics/distance";
+import { maxAltitude, minAltitude } from "../analytics/altitude";
+import { averageGroundSpeed } from "../analytics/speed";
+import { calculateStatistics } from "../analytics/statistics";
+
+and
+
+const distanceKm = calculateDistance(parsed.fixes);
+const maxAlt = maxAltitude(parsed.fixes);
+const minAlt = minAltitude(parsed.fixes);
+const avgSpeed = averageGroundSpeed(distanceKm, parsed.fixes);
+const stats = calculateStatistics(parsed.fixes);
+
+and
+
+await prisma.analysis.create(...)
+
+all belong in src/workers/flight.worker.ts.
+
+Your src/worker.ts should remain very simple:
+
+import "./workers/flight.worker";
+
+console.log("Worker started");
+One correction before you continue
+
+I noticed a weakness in the previous code I gave you. In flight.worker.ts we're currently making multiple database calls like:
+
+await prisma.flight.findUniqueOrThrow(...)
+
+twice just to get the userId for the wing. That's inefficient.
+
+Before we build the Thermal Engine, I'd like to clean up the worker slightly (without a full refactor) by:
+
+fetching the Flight record once,
+using a Prisma transaction,
+fixing a couple of edge cases in the parser,
+making the worker much more reliable.
+
+It will only take about 50 lines of changes but will save us from bugs later when we start adding thermals, glides, and wind analysis.

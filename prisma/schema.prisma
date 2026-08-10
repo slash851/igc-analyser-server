@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SubscriptionPlan {
+  FREE
+  PREMIUM
+}
+
+enum FlightStatus {
+  UPLOADED
+  PARSING
+  ANALYZING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id                      String   @id @default(uuid())
+  email                   String   @unique
+  passwordHash            String
+  name                    String
+
+  subscriptionPlan        SubscriptionPlan @default(FREE)
+  deepAnalysisRemaining   Int @default(2)
+
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  flights                 Flight[]
+  wings                   Wing[]
+}
+
+model Wing {
+
+  id              String @id @default(uuid())
+
+  manufacturer    String
+  model           String
+  size            String?
+
+  flightCount     Int @default(0)
+  totalDuration   Int @default(0)
+
+  createdAt       DateTime @default(now())
+
+  userId          String
+  user            User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  flights         Flight[]
+
+  @@unique([userId, manufacturer, model, size])
+}
+
+model Flight {
+
+  id              String @id @default(uuid())
+
+  filename        String
+
+  status          FlightStatus @default(UPLOADED)
+  processingError String?
+
+  takeoffSite     String?
+  landingSite     String?
+
+  durationSec     Int?
+
+  distanceKm      Float?
+
+  maxAltitude     Float?
+  minAltitude     Float?
+
+  launchTime      DateTime?
+  landingTime     DateTime?
+
+  originalFile    String
+
+  deepAnalysisCompleted Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  wingId String?
+  wing Wing? @relation(fields: [wingId], references: [id])
+
+  track FlightTrack?
+
+  analyses Analysis[]
+
+  deepAnalyses DeepAnalysis[]
+}
+
+model FlightTrack {
+
+  id String @id @default(uuid())
+
+  trackJson Json
+
+  flightId String @unique
+
+  flight Flight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+}
+
+model Analysis {
+
+  id String @id @default(uuid())
+
+  version Int @default(1)
+
+  kind String
+
+  payload Json
+
+  createdAt DateTime @default(now())
+
+  flightId String
+
+  flight Flight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+}
+
+model DeepAnalysis {
+
+  id String @id @default(uuid())
+
+  payload Json
+
+  model String
+
+  createdAt DateTime @default(now())
+
+  flightId String
+
+  flight Flight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+}
