@@ -2,9 +2,11 @@ import { Request, Response } from "express";
 import { UploadService } from "../services/upload.service";
 import { FlightRepository } from "../repositories/flight.repository";
 import { HttpError } from "../utils/http-error";
+import { DeepAnalysisService } from "../services/deep-analysis.service";
 
 const uploadService = new UploadService();
 const flights = new FlightRepository();
+const deepAnalysis = new DeepAnalysisService();
 
 export class FlightController {
 
@@ -56,11 +58,9 @@ export class FlightController {
         res.status(204).send();
     }
 
-    async deepAnalysis(_req: Request, _res: Response) {
-        throw new HttpError(
-            501,
-            "Deep AI analysis is not configured. Set up an AI provider before enabling this endpoint.",
-        );
+    async deepAnalysis(req: Request, res: Response) {
+        const analysis = await deepAnalysis.analyse(req.params.id as string, req.userId!);
+        res.status(201).json(analysis);
     }
 
 }

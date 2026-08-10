@@ -1,0 +1,80 @@
+Create a plan for mobile app and server for analysing paragliding igc flight.
+App need to has logbook and history of improvement. give me ideas of functionalities.
+I want app to have 2 options 1 free and one paid.
+free will give normal analieses and 2 deep analieses.
+
+
+
+create a nodejs express server that will allow to upload .igc file and based on it it will deep analyse together with the AI functionality following aspects:
+Thermal centering: whether the pilot was circling close to the core or making wide, inefficient turns; turn dynamics and drift help estimate this.
+Losing a thermal: when lift weakens or stops, the track can show the exit point, altitude where it faded, and whether the pilot should have stayed or moved on to search mode.
+Decision quality: when to tighten the turn, widen it, leave the thermal, or continue searching can be inferred by comparing climb/sink patterns and track shape.
+Glide performance: glide ratio, sink rate, ground speed, and how efficiently the pilot moved between thermals.
+Wind reconstruction: drift in thermal circles can be used to estimate wind at different altitude bands.
+XC performance: free distance, out-and-return, FAI triangle, and overall cross-country scoring.
+Route and site behavior: common lines, triggers, popular thermal zones, and how a site behaves in different conditions.
+Progress over time: comparing flights across seasons, sites, and wings to track improvement.
+Thermal quality: climb rate, how strong the thermal was, how long the climb lasted, and the peak altitude reached in that climb.
+
+
+SERVER side:
+The response is JSON with detailed coaching insights on:
+
+- Thermal centering efficiency
+- Thermal loss analysis
+- Decision quality
+- Glide performance
+- XC performance
+- Thermal quality
+- Pattern recognition
+- Training recommendations
+
+Elaborate on:
+1. was done well, 
+2. what was wrong/mistake. 
+3. What to improve 
+4. Ideas how to improve | practical fixes
+5. Pilot takeaway
+
+return the answer in structurise json
+
+
+
+Free version will analyse the igc file 
+
+IGC Paragliding Flight Analyzer
+
+recognize wind from thermals:
+From SSW 213°, averaging 9.3 km/h.
+Wind direction scattered ±70° across 4 thermal samples. Take direction estimates with care; speed estimates are tighter.
+
+get automatically wings details from uploaded igc - add it to wings in db and make relation with flight - fligth count, total duration
+
+
+
+
+For LM AI to analyse the igc use NVIDIA:
+import OpenAI from 'openai';
+
+const openai = new OpenAI({
+  apiKey: '$NVIDIA_API_KEY',
+  baseURL: 'https://integrate.api.nvidia.com/v1',
+})
+ 
+async function main() {
+  const completion = await openai.chat.completions.create({
+    model: "openai/gpt-oss-120b",
+    messages: [{"role":"user","content":""}],
+    temperature: 1,
+    top_p: 1,
+    max_tokens: 4096,
+    stream: false
+  })
+   
+  const reasoning = completion.choices[0]?.message?.reasoning_content;
+  if (reasoning) process.stdout.write(reasoning + "\n");
+  process.stdout.write(completion.choices[0]?.message?.content);
+  
+}
+
+main();

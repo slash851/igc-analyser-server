@@ -18,6 +18,8 @@ The API and worker share a Docker volume for uploaded IGC files.
 - `GET /profile`
 - `POST /flights/upload` (authenticated multipart field: `file`)
 - `GET /flights`, `GET /flights/:id`, `DELETE /flights/:id`
+- `POST /flights/:id/deep-analysis`
+- `GET /logbook/insights`
 - `GET /wings`, `GET /wings/:id`
 
 All flight and wing endpoints require `Authorization: Bearer <token>`. Uploads
@@ -80,8 +82,9 @@ curl http://localhost:3000/flights/FLIGHT_ID \
 ```
 
 Wait until `status` is `COMPLETED`. The newest item in `analyses` where
-`kind` is `basic` contains distance, ground speed, climb/sink statistics, and
-detected thermal candidates.
+`kind` is `basic` contains the free report: flight statistics, thermal
+candidates and quality, inferred wind, glide segments, approximate XC
+performance, and practical training recommendations.
 
 Processing status values are:
 
@@ -101,11 +104,24 @@ curl -X POST http://localhost:3000/flights/FLIGHT_ID/deep-analysis \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-This endpoint currently returns `501 Not Implemented` until NVIDIA NIM (or
-another AI provider) is configured. It is intentionally unavailable rather
-than consuming the user's deep-analysis credits without producing a result.
+Set `NVIDIA_API_KEY` in `.env` to enable NVIDIA NIM. The endpoint sends the
+stored deterministic report (not the full track) to `openai/gpt-oss-120b` and
+returns structured coaching. Free users receive two credits per rolling month;
+Premium users are not credit-limited. A failed provider request refunds a
+reserved free credit.
+
+Retrieve account-level flight-history guidance with:
+
+```bash
+curl http://localhost:3000/logbook/insights \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+This endpoint summarises distance and duration, compares earlier with recent
+recorded flights, groups flights by wing, and returns cautious recommendations.
 
 Basic processing stores the GPS track, distance, altitude range, duration,
-ground speed, climb/sink statistics, and conservative thermal candidates.
-The deep-analysis endpoint is intentionally unavailable until an NVIDIA NIM
-credential and provider configuration are added.
+ground speed, climb/sink statistics, conservative thermal candidates, wind
+estimate, glide analysis, XC estimate, and coaching prompts. Metrics are
+post-flight estimates and are not a substitute for weather information,
+official XC scoring, or in-flight safety decisions.

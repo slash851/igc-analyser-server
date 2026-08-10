@@ -28,6 +28,7 @@ model User {
 
   subscriptionPlan        SubscriptionPlan @default(FREE)
   deepAnalysisRemaining   Int @default(2)
+  deepAnalysisResetAt     DateTime @default(now())
 
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt

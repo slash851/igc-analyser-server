@@ -15,6 +15,19 @@ export function detectThermals(fixes: GPSFix[]): Thermal[] {
     const thermals: Thermal[] = [];
     let startIndex: number | undefined;
     let accumulatedHeadingChange = 0;
+    let turnDirection = 0;
+    let straightSteps = 0;
+
+    const finishCandidate = (endIndex: number) => {
+        if (startIndex !== undefined && Math.abs(accumulatedHeadingChange) >= MIN_TURN_DEGREES) {
+            const thermal = buildThermal(fixes, startIndex, endIndex);
+            if (thermal) thermals.push(thermal);
+        }
+        startIndex = undefined;
+        accumulatedHeadingChange = 0;
+        turnDirection = 0;
+        straightSteps = 0;
+    };
 
     for (let index = 2; index < fixes.length; index += 1) {
         const previous = fixes[index - 1];
@@ -23,8 +36,7 @@ export function detectThermals(fixes: GPSFix[]): Thermal[] {
         const stepSeconds = (current.time.getTime() - previous.time.getTime()) / 1000;
 
         if (stepSeconds <= 0 || stepSeconds > 15) {
-            startIndex = undefined;
-            accumulatedHeadingChange = 0;
+            finishCandidate(index - 1);
             continue;
         }
 
@@ -38,32 +50,42 @@ export function detectThermals(fixes: GPSFix[]): Thermal[] {
         );
         const delta = headingDelta(previousHeading, currentHeading);
 
+        // GPS headings often contain small, almost-straight steps inside an
+        // otherwise continuous circle. Treat a sustained run as straight, not
+        // one individual low-angle step, as the end of a thermal candidate.
         if (Math.abs(delta) < 3) {
-            if (startIndex !== undefined && Math.abs(accumulatedHeadingChange) >= MIN_TURN_DEGREES) {
-                const thermal = buildThermal(fixes, startIndex, index - 1);
-                if (thermal) thermals.push(thermal);
-            }
-            startIndex = undefined;
-            accumulatedHeadingChange = 0;
+            if (startIndex !== undefined) straightSteps += 1;
+            if (straightSteps >= 12) finishCandidate(index - straightSteps);
             continue;
         }
 
-        if (startIndex === undefined) startIndex = index - 2;
+        straightSteps = 0;
+
+        if (startIndex === undefined) {
+            startIndex = index - 2;
+            turnDirection = Math.sign(delta);
+        }
+
+        if (turnDirection !== 0 && Math.sign(delta) !== turnDirection && Math.abs(delta) > 20) {
+            finishCandidate(index - 1);
+            startIndex = index - 1;
+            turnDirection = Math.sign(delta);
+            accumulatedHeadingChange = delta;
+            continue;
+        }
         accumulatedHeadingChange += delta;
 
         // A reversal indicates a new manoeuvre rather than the same circle.
-        if (Math.abs(accumulatedHeadingChange) > 900 ||
-            (Math.sign(accumulatedHeadingChange) !== Math.sign(delta) && Math.abs(delta) > 35)) {
-            const thermal = buildThermal(fixes, startIndex, index - 1);
-            if (thermal) thermals.push(thermal);
+        if (Math.abs(accumulatedHeadingChange) > 900) {
+            finishCandidate(index - 1);
             startIndex = index - 1;
+            turnDirection = Math.sign(delta);
             accumulatedHeadingChange = delta;
         }
     }
 
     if (startIndex !== undefined) {
-        const thermal = buildThermal(fixes, startIndex, fixes.length - 1);
-        if (thermal) thermals.push(thermal);
+        finishCandidate(fixes.length - 1);
     }
 
     return thermals;

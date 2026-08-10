@@ -12,6 +12,7 @@ import { maxAltitude, minAltitude } from "../analytics/altitude";
 import { averageGroundSpeed } from "../analytics/speed";
 import { calculateStatistics } from "../analytics/statistics";
 import { detectThermals } from "../analytics/thermal/detector";
+import { buildFreeFlightReport } from "../analytics/report";
 
 const parser = new IGCParser();
 
@@ -77,6 +78,13 @@ new Worker(
 
             const stats = calculateStatistics(parsed.fixes);
             const thermals = detectThermals(parsed.fixes);
+            const report = buildFreeFlightReport(
+                parsed.fixes,
+                thermals,
+                stats,
+                distanceKm,
+                avgSpeed,
+            );
 
             //--------------------------------------
             // Persist everything atomically
@@ -146,10 +154,7 @@ new Worker(
                         kind: "basic",
                         version: 1,
                         payload: {
-                            distanceKm,
-                            averageSpeed: avgSpeed,
-                            statistics: stats,
-                            thermals,
+                            ...report,
                         } as unknown as Prisma.InputJsonValue,
                     },
                 });

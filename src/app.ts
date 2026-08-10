@@ -9,6 +9,7 @@ import wingRoutes from "./routes/wing.routes";
 import { AuthController } from "./controllers/auth.controller";
 import { authMiddleware } from "./middleware/auth.middleware";
 import { asyncHandler } from "./utils/async-handler";
+import logbookRoutes from "./routes/logbook.routes";
 
 
 const app = express();
@@ -19,6 +20,7 @@ app.use(helmet());
 app.use(express.json());
 app.use("/flights", flightRoutes);
 app.use("/wings", wingRoutes);
+app.use("/logbook", logbookRoutes);
 
 app.get("/health", (_, res) => {
   res.json({
