@@ -129,7 +129,11 @@ function buildThermal(fixes: GPSFix[], startIndex: number, endIndex: number): Th
         altitudeGain,
         averageClimb,
         maximumClimb: Math.max(...verticalRates),
+        minimumClimb: Math.min(...verticalRates),
+        entryAltitude: segment[0].gpsAltitude,
+        exitAltitude: segment.at(-1)!.gpsAltitude,
         averageRadius: circle.radius,
+        center: circle.center,
         driftDirection: bearing(
             segment[0].latitude, segment[0].longitude,
             segment.at(-1)!.latitude, segment.at(-1)!.longitude,

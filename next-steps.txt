@@ -1,0 +1,33 @@
+The core MVP is implemented and currently type-checks successfully. The next implementation work should focus on making
+  it reliable and production-ready.
+
+  1. Add automated tests — highest priority
+     There’s no test suite yet. Cover IGC parsing, thermal/wind/glide calculations, auth, credit resets/refunds, upload
+     validation, and the worker lifecycle. Use a mocked NVIDIA response and isolated Postgres/Redis test services.
+
+  2. Harden file and job lifecycle
+     Delete uploaded files when a flight is deleted or permanently fails; avoid duplicate worker processing; make retries
+     idempotent so wing totals, tracks, and analyses cannot be duplicated.
+
+  3. Improve data modelling for real flights
+     Parse glider manufacturer/model/size more accurately from IGC headers, add site/location metadata, and retain the raw
+     parsed header. The current wing detection simply splits the glider string on its first space, so e.g. multi-word
+     manufacturers will be imperfect.
+
+  4. Make deep analysis asynchronous
+     POST /flights/:id/deep-analysis currently waits for NVIDIA’s response. Move it to BullMQ with a separate status/result
+     record so clients can poll reliably and provider latency does not tie up API requests.
+
+  5. Build the product analytics needed by the mobile app
+     Add APIs for history and chart-ready aggregates: flights by month/site/wing, climb and glide trends, personal bests,
+     and comparable-flight improvement metrics. The existing /logbook/insights is a good starting point but is
+     intentionally simple.
+
+  6. Add subscription integration
+     Premium is currently set directly in the database, as documented. Implement Stripe/RevenueCat webhook handling and an
+     entitlement model before releasing paid access.
+
+  7. Production safeguards
+     Add rate limiting, structured logs/monitoring, health checks for Postgres and Redis, CORS allowlisting, object storage
+     (S3/R2) instead of local Docker volumes, retention/privacy controls for GPS tracks, and migration/deployment
+     automation.

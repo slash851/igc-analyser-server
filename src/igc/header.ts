@@ -19,7 +19,7 @@ export class HeaderParser {
 
             else if (line.startsWith("HFGTYGLIDERTYPE:")) {
 
-                header.gliderType = line.substring(17).trim();
+                header.gliderType = line.substring("HFGTYGLIDERTYPE:".length).trim();
 
             }
 

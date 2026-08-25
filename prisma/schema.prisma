@@ -20,6 +20,23 @@ enum FlightStatus {
   FAILED
 }
 
+enum DeepAnalysisStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum CoachingGoalStatus {
+  ACTIVE
+  IMPROVING
+  ACHIEVED
+  PARTIALLY_ACHIEVED
+  NOT_ACHIEVED
+  INCONCLUSIVE
+  EXPIRED
+}
+
 model User {
   id                      String   @id @default(uuid())
   email                   String   @unique
@@ -27,6 +44,7 @@ model User {
   name                    String
 
   subscriptionPlan        SubscriptionPlan @default(FREE)
+  revenueCatAppUserId     String?  @unique
   deepAnalysisRemaining   Int @default(2)
   deepAnalysisResetAt     DateTime @default(now())
 
@@ -35,6 +53,9 @@ model User {
 
   flights                 Flight[]
   wings                   Wing[]
+  revenueCatWebhookEvents RevenueCatWebhookEvent[]
+  coachingGoals           CoachingGoal[]
+  coachingConversations   CoachingConversation[]
 }
 
 model Wing {
@@ -66,6 +87,7 @@ model Flight {
 
   status          FlightStatus @default(UPLOADED)
   processingError String?
+  processingJobId String?
 
   takeoffSite     String?
   landingSite     String?
@@ -98,6 +120,103 @@ model Flight {
   analyses Analysis[]
 
   deepAnalyses DeepAnalysis[]
+  coachingAnalysis FlightCoachingAnalysis?
+  decisionPoints FlightDecisionPoint[]
+  goalEvaluations CoachingGoalEvaluation[]
+  goalsCreated CoachingGoal[] @relation("GoalSourceFlight")
+  coachingConversations CoachingConversation[]
+}
+
+model FlightCoachingAnalysis {
+  id                   String @id @default(uuid())
+  deterministicPayload Json
+  aiPayload            Json?
+  status               DeepAnalysisStatus @default(QUEUED)
+  processingError      String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  flightId String @unique
+  flight   Flight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+}
+
+model FlightDecisionPoint {
+  id        String @id @default(uuid())
+  type      String
+  occurredAt DateTime
+  fixIndex  Int
+  payload   Json
+  createdAt DateTime @default(now())
+
+  flightId String
+  flight   Flight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+
+  @@index([flightId, fixIndex])
+}
+
+model CoachingGoal {
+  id                  String @id @default(uuid())
+  description         String
+  category            String
+  metric              String
+  baseline            Float?
+  target              Float?
+  unit                String?
+  status              CoachingGoalStatus @default(ACTIVE)
+  evidence            Json?
+  createdAt           DateTime @default(now())
+  evaluatedAt         DateTime?
+  expiresAt           DateTime?
+
+  userId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdFromFlightId String?
+  createdFromFlight   Flight? @relation("GoalSourceFlight", fields: [createdFromFlightId], references: [id], onDelete: SetNull)
+  evaluations         CoachingGoalEvaluation[]
+
+  @@index([userId, status])
+}
+
+model CoachingGoalEvaluation {
+  id            String @id @default(uuid())
+  status        CoachingGoalStatus
+  measuredValue Float?
+  baseline      Float?
+  target        Float?
+  evidence      Json
+  createdAt     DateTime @default(now())
+
+  goalId String
+  goal   CoachingGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  flightId String
+  flight   Flight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, flightId])
+  @@index([flightId])
+}
+
+model CoachingConversation {
+  id        String @id @default(uuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flightId String?
+  flight   Flight? @relation(fields: [flightId], references: [id], onDelete: SetNull)
+  messages CoachingMessage[]
+
+  @@index([userId, flightId])
+}
+
+model CoachingMessage {
+  id        String @id @default(uuid())
+  role      String
+  content   String
+  createdAt DateTime @default(now())
+
+  conversationId String
+  conversation CoachingConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 }
 
 model FlightTrack {
@@ -126,19 +245,39 @@ model Analysis {
   flightId String
 
   flight Flight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+
+  @@unique([flightId, kind, version])
 }
 
 model DeepAnalysis {
 
   id String @id @default(uuid())
 
-  payload Json
+  payload Json?
 
   model String
+
+  status          DeepAnalysisStatus @default(QUEUED)
+  processingError String?
+  processingJobId String?
+  creditReserved  Boolean @default(false)
 
   createdAt DateTime @default(now())
 
   flightId String
 
   flight Flight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+}
+
+model RevenueCatWebhookEvent {
+  id            String   @id
+  type          String
+  appUserId     String?
+  payload       Json
+  receivedAt    DateTime @default(now())
+
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([appUserId])
 }

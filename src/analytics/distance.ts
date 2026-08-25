@@ -1,5 +1,5 @@
 import { GPSFix } from "../igc";
-import { haversineDistance } from "./geometry/haversine";
+import { geodesicDistanceMeters } from "./xc-scoring";
 
 export function calculateDistance(fixes: GPSFix[]): number {
 
@@ -7,15 +7,7 @@ export function calculateDistance(fixes: GPSFix[]): number {
 
     for (let i = 1; i < fixes.length; i++) {
 
-        distance += haversineDistance(
-
-            fixes[i - 1].latitude,
-            fixes[i - 1].longitude,
-
-            fixes[i].latitude,
-            fixes[i].longitude
-
-        );
+        distance += geodesicDistanceMeters(fixes[i - 1], fixes[i]);
 
     }
 

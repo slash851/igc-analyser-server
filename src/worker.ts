@@ -1,4 +1,8 @@
 import "dotenv/config";
-import "./workers/flight.worker";
+import { createFlightWorker } from "./workers/flight.worker";
+import { createDeepAnalysisWorker } from "./workers/deep-analysis.worker";
 
-console.log("Worker started");
+createFlightWorker();
+createDeepAnalysisWorker();
+
+console.log("Workers started");

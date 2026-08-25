@@ -45,6 +45,7 @@ export class FlightRepository {
                 analyses: { orderBy: { createdAt: "desc" } },
                 deepAnalyses: { orderBy: { createdAt: "desc" } },
                 wing: true,
+                track: true,
             },
         });
     }
@@ -59,6 +60,13 @@ export class FlightRepository {
 
     async deleteForUser(id: string, userId: string) {
         return prisma.flight.deleteMany({ where: { id, userId } });
+    }
+
+    async findOriginalFileForUser(id: string, userId: string) {
+        return prisma.flight.findFirst({
+            where: { id, userId },
+            select: { originalFile: true },
+        });
     }
 
     async createUpload(data: {

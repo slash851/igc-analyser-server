@@ -3,6 +3,7 @@ import { calculateDistance } from "./distance";
 import { bearing, haversineDistance } from "./geometry";
 import { Thermal } from "./thermal/types";
 import { FlightStatistics } from "./statistics";
+import { scoreXcFlight } from "./xc-scoring";
 
 interface Glide {
     startIndex: number;
@@ -89,24 +90,29 @@ function estimateWind(thermals: Thermal[]) {
     };
 }
 
-function estimateXc(fixes: GPSFix[], trackDistanceKm: number) {
-    if (fixes.length < 2) return { trackDistanceKm: 0, startToFinishKm: 0, outAndReturnKm: 0, scoreKm: 0, method: "approximate" };
-    const start = fixes[0];
-    const finish = fixes.at(-1)!;
-    const startToFinishKm = haversineDistance(start.latitude, start.longitude, finish.latitude, finish.longitude) / 1000;
-    let furthestFromStartKm = 0;
-    for (const fix of fixes) {
-        furthestFromStartKm = Math.max(furthestFromStartKm, haversineDistance(start.latitude, start.longitude, fix.latitude, fix.longitude) / 1000);
-    }
-    const outAndReturnKm = Math.min(trackDistanceKm, furthestFromStartKm * 2);
+function calculateXc(fixes: GPSFix[], trackDistanceKm: number) {
+    const result = scoreXcFlight(fixes);
     return {
         trackDistanceKm: Number(trackDistanceKm.toFixed(2)),
-        startToFinishKm: Number(startToFinishKm.toFixed(2)),
-        outAndReturnKm: Number(outAndReturnKm.toFixed(2)),
-        scoreKm: Number(Math.max(startToFinishKm, outAndReturnKm).toFixed(2)),
-        method: "approximate",
-        note: "This is not an official FAI scoring calculation; declared tasks and validation rules are not applied.",
+        result: result ?? null,
+        scoreKm: result?.distanceKm ?? 0,
+        points: result?.points ?? 0,
+        taskType: result?.taskType ?? "OPEN",
+        note: "XContest profile: the best valid open or triangle task is selected. Track distance is reported separately and is never used as XC scoring distance.",
     };
+}
+
+function maxGroundSpeedKmh(fixes: GPSFix[]): number {
+    let maximum = 0;
+    for (let index = 1; index < fixes.length; index += 1) {
+        const previous = fixes[index - 1];
+        const current = fixes[index];
+        const durationSec = (current.time.getTime() - previous.time.getTime()) / 1000;
+        if (durationSec <= 0) continue;
+        const distanceM = haversineDistance(previous.latitude, previous.longitude, current.latitude, current.longitude);
+        maximum = Math.max(maximum, distanceM / durationSec * 3.6);
+    }
+    return Number(maximum.toFixed(1));
 }
 
 export function buildFreeFlightReport(fixes: GPSFix[], thermals: Thermal[], statistics: FlightStatistics, distanceKm: number, averageSpeedKmh: number) {
@@ -146,8 +152,8 @@ export function buildFreeFlightReport(fixes: GPSFix[], thermals: Thermal[], stat
             bestGlideRatio: bestGlideRatio === null ? null : Number(bestGlideRatio.toFixed(1)),
         },
         wind: estimateWind(thermals),
-        xcPerformance: estimateXc(fixes, distanceKm),
-        flightStatistics: statistics,
+        xcPerformance: calculateXc(fixes, distanceKm),
+        flightStatistics: { ...statistics, maxGroundSpeedKmh: maxGroundSpeedKmh(fixes) },
         trainingRecommendations: recommendations,
         limitations: [
             "Thermals and glides are inferred from GPS track data and should be reviewed alongside weather, airspace, and pilot observations.",

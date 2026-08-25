@@ -16,7 +16,15 @@ export interface Thermal {
 
     maximumClimb:number;
 
+    minimumClimb:number;
+
+    entryAltitude:number;
+
+    exitAltitude:number;
+
     averageRadius:number;
+
+    center: { latitude: number; longitude: number };
 
     driftDirection:number;
 
